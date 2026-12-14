@@ -69,6 +69,33 @@ jobs:
           name: ${{ env.COMMAND_NAME }}
           path: dist/*
 
+      - name: Write notarization key
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          # The cask no longer strips the quarantine attribute: an unsigned
+          # binary would not run, so never release one.
+          if [[ -z "${APPLE_API_KEY_P8}" ]]; then
+            echo "APPLE_API_KEY_P8 is not set: the macOS binary cannot be signed and notarized" >&2
+            exit 1
+          fi
+
+          # Accept the .p8 as PEM or as base64 of the PEM.
+          key_path="${RUNNER_TEMP}/apple-api-key.p8"
+          if [[ "${APPLE_API_KEY_P8}" == *"-----BEGIN PRIVATE KEY-----"* ]]; then
+            printf '%s\n' "${APPLE_API_KEY_P8}" > "${key_path}"
+          else
+            printf '%s' "${APPLE_API_KEY_P8}" | base64 --decode > "${key_path}"
+          fi
+          chmod 600 "${key_path}"
+          grep -q -- "-----BEGIN PRIVATE KEY-----" "${key_path}" || {
+            echo "APPLE_API_KEY_P8 is neither PEM nor base64 PEM" >&2
+            exit 1
+          }
+          echo "APPLE_API_KEY_PATH=${key_path}" >> "${GITHUB_ENV}"
+
       - name: Make a release
         uses: goreleaser/goreleaser-action@v7
         if: startsWith(github.ref, 'refs/tags/v')
@@ -78,3 +105,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMITTER_TOKEN: ${{ secrets.COMMITTER_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}

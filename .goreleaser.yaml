@@ -26,6 +26,22 @@ universal_binaries:
   - replace: true
     mod_timestamp: "{{ .CommitTimestamp }}"
 
+# Sign and notarize the macOS universal binary, so Gatekeeper accepts it
+# without stripping the quarantine attribute. Enabled when the Apple
+# credentials are set; the release job requires them on tags.
+notarize:
+  macos:
+    - enabled: '{{ ne (index .Env "APPLE_CERTIFICATE") "" }}'
+      sign:
+        certificate: "{{ .Env.APPLE_CERTIFICATE }}"
+        password: "{{ .Env.APPLE_CERTIFICATE_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.APPLE_API_ISSUER_ID }}"
+        key_id: "{{ .Env.APPLE_API_KEY_ID }}"
+        key: "{{ .Env.APPLE_API_KEY_PATH }}"
+        wait: true
+        timeout: 20m
+
 archives:
   # macOS keeps the plain name: it is the universal binary the cask points to.
   - name_template: '{{ .ProjectName }}{{ if ne .Os "darwin" }}_{{ .Os }}_{{ .Arch }}{{ end }}'
@@ -61,10 +77,6 @@ homebrew_casks:
         - bash
         - zsh
         - fish
-    hooks:
-      post:
-        install_steps: |
-          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-raycast"]
 
 scoops:
   - name: git-raycast
