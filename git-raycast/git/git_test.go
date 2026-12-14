@@ -40,7 +40,7 @@ func TestGetConfigMissingValue(t *testing.T) {
 func isolateGitConfig(t *testing.T) {
 	t.Helper()
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 }
@@ -164,5 +164,33 @@ func runGit(t *testing.T, args ...string) {
 	command := exec.Command("git", args...)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, output)
+	}
+}
+
+func TestListBranches(t *testing.T) {
+	isolateGitConfig(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"},
+		{"branch", "feature/x"},
+		{"update-ref", "refs/remotes/origin/main", "HEAD"},
+		{"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"},
+	} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+
+	got, err := ListBranches()
+	if err != nil {
+		t.Fatalf("ListBranches returned error: %v", err)
+	}
+
+	want := []string{"feature/x", "main", "origin/main"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("ListBranches() = %v, want %v", got, want)
 	}
 }

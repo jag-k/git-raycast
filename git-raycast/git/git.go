@@ -100,3 +100,27 @@ func combineDiffs(staged, unstaged string) string {
 func GetDiffSince(hash string) (string, error) {
 	return ExecuteCommand("diff", hash, "HEAD")
 }
+
+// ListBranches returns local and remote-tracking branch names.
+func ListBranches() ([]string, error) {
+	out, err := ExecuteCommand("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes")
+	if err != nil {
+		return nil, err
+	}
+
+	var branches []string
+	for line := range strings.Lines(out) {
+		ref := strings.TrimSpace(line)
+		// Skip symbolic refs such as refs/remotes/origin/HEAD.
+		if ref == "" || strings.HasSuffix(ref, "/HEAD") {
+			continue
+		}
+		if name, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
+			branches = append(branches, name)
+		} else if name, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
+			branches = append(branches, name)
+		}
+	}
+
+	return branches, nil
+}

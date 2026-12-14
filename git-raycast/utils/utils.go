@@ -8,7 +8,8 @@ import (
 	"git-raycast/git-raycast/config"
 )
 
-// BuildRaycastURL constructs a Raycast AI command URL with the given command name and arguments
+// BuildRaycastURL constructs a Raycast AI command URL with the given command name and arguments.
+// An empty argument opens the command without arguments.
 func BuildRaycastURL(commandName, argument, raycastVersion string) (string, error) {
 	baseURL, err := raycastBaseURL(raycastVersion)
 	if err != nil {
@@ -16,6 +17,10 @@ func BuildRaycastURL(commandName, argument, raycastVersion string) (string, erro
 	}
 
 	baseURL.Path += commandName
+	if argument == "" {
+		return baseURL.String(), nil
+	}
+
 	params := url.Values{}
 
 	if raycastVersion == config.RaycastVersionBeta {

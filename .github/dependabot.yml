@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # pflag 1.1 prints boolean flags as `--help[=true|false]` in cobra's help, with no option
+      # to turn it off: https://github.com/spf13/pflag/issues/454
+      - dependency-name: github.com/spf13/pflag
+        versions: [">= 1.1.0"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

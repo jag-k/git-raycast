@@ -36,3 +36,18 @@ func TestBuildRaycastURLUnknownVersion(t *testing.T) {
 		t.Fatal("BuildRaycastURL returned nil error for unknown Raycast version")
 	}
 }
+
+func TestBuildRaycastURLWithoutArgument(t *testing.T) {
+	for version, expected := range map[string]string{
+		config.RaycastVersionStable: "raycast://ai-commands/git-commit-message",
+		config.RaycastVersionBeta:   "raycast-x://extensions/raycast/ai/git-commit-message",
+	} {
+		result, err := BuildRaycastURL("git-commit-message", "", version)
+		if err != nil {
+			t.Fatalf("BuildRaycastURL returned error: %v", err)
+		}
+		if result != expected {
+			t.Fatalf("BuildRaycastURL() = %q, want %q", result, expected)
+		}
+	}
+}

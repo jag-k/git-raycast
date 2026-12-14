@@ -14,6 +14,7 @@ builds:
       - CGO_ENABLED=0
     goos:
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
@@ -26,9 +27,14 @@ universal_binaries:
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
-  - name_template: "{{ .ProjectName }}"
+  # macOS keeps the plain name: it is the universal binary the cask points to.
+  - name_template: '{{ .ProjectName }}{{ if ne .Os "darwin" }}_{{ .Os }}_{{ .Arch }}{{ end }}'
     formats:
       - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
     files:
       - "LICENSE"
       - "README.md"
@@ -45,8 +51,6 @@ homebrew_casks:
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
     homepage: "https://github.com/{{ .Env.GITHUB_REPOSITORY }}"
     description: "Automate git using Raycast AI"
-    url:
-      verified: "github.com/{{ .Env.GITHUB_REPOSITORY }}"
     binaries:
       - git-raycast
     generate_completions_from_executable:
@@ -59,10 +63,30 @@ homebrew_casks:
         - fish
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/git-raycast"]
-          end
+        install_steps: |
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-raycast"]
+
+scoops:
+  - name: git-raycast
+    repository:
+      owner: "{{ .Env.GITHUB_REPOSITORY_OWNER }}"
+      name: scoop-bucket
+      token: "{{ .Env.COMMITTER_TOKEN }}"
+    directory: bucket
+    commit_author:
+      name: "{{ .Env.GITHUB_ACTOR }}"
+      email: "{{ .Env.GITHUB_ACTOR }}@users.noreply.github.com"
+    commit_msg_template: "git-raycast {{ .Version }}"
+    homepage: "https://github.com/{{ .Env.GITHUB_REPOSITORY }}"
+    description: "Automate git using Raycast AI"
+    license: MIT
+    depends:
+      - git
+    # Scoop cannot enable PowerShell completion by itself: it has to be loaded
+    # from the user's $PROFILE. GoReleaser has no `notes`, so print the hint.
+    post_install:
+      - "Write-Host 'To enable PowerShell completion, add this line to your $PROFILE:'"
+      - "Write-Host '  git-raycast completion powershell | Out-String | Invoke-Expression'"
 
 release:
   github:
